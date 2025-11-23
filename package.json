@@ -1,0 +1,19 @@
+{
+  "name": "gemini-design-mcp",
+  "version": "1.0.0",
+  "description": "MCP server for Gemini design agent integration with Claude Code",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "local": "node index.js"
+  },
+  "keywords": ["mcp", "gemini", "design", "claude-code"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@google/generative-ai": "^0.21.0",
+    "@modelcontextprotocol/sdk": "^1.0.4"
+  }
+}
