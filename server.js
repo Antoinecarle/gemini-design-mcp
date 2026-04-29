@@ -339,6 +339,40 @@ app.get("/health", (req, res) => {
   res.json({ status: "ok", service: "gemini-design-mcp" });
 });
 
+// =================================================================
+// REST API — Direct HTTP endpoint for AgentHub tool-executor
+// POST /api/design { action, ...args }
+// =================================================================
+app.post("/api/design", async (req, res) => {
+  const { action, ...args } = req.body;
+  if (!action) return res.status(400).json({ error: "Missing action" });
+
+  const prompts = {
+    suggest: () => `You are an expert UI/UX designer. Provide detailed design suggestions for the following:\n\nDesign Request: ${args.design_request}\n${args.constraints ? `Constraints: ${args.constraints}` : ""}${args.context ? `\nContext: ${args.context}` : ""}\n\nProvide:\n1. Overall design approach and rationale\n2. Specific layout recommendations\n3. Component suggestions with descriptions\n4. Color and typography guidance (hex codes)\n5. Tailwind CSS classes to use\n6. Accessibility recommendations\n\nBe specific with colors (hex), fonts, spacing values, and Tailwind classes.`,
+    critique: () => `You are an expert design critic. Analyze this design:\n\nDesign: ${args.design_description}\n${args.focus_areas ? `Focus: ${args.focus_areas}` : ""}\n\nProvide:\n1. Strengths\n2. Areas for improvement\n3. Specific actionable recommendations\n4. Accessibility issues\n5. Priority of changes (high/medium/low)`,
+    code_to_design: () => `You are an expert at analyzing frontend code for design quality.\n\n${args.framework ? `Framework: ${args.framework}\n` : ""}Code:\n\`\`\`\n${args.code}\n\`\`\`\n\nProvide:\n1. Design quality assessment\n2. Visual hierarchy analysis\n3. Accessibility issues\n4. Responsive design considerations\n5. Specific code improvements with Tailwind classes\n6. Modern design patterns to apply`,
+    brainstorm: () => {
+      const variations = args.number_of_variations || 3;
+      return `You are a creative design director. Brainstorm ${variations} distinct design variations for:\n\nChallenge: ${args.design_challenge}\n${args.style_preferences ? `Style: ${args.style_preferences}` : ""}\n\nFor each variation:\n1. Concept name and tagline\n2. Visual direction (colors with hex, typography, imagery)\n3. Layout approach\n4. Unique features or interactions\n5. Tailwind CSS theme config\n6. Target audience fit\n\nMake each variation significantly different.`;
+    },
+    design_system: () => `You are a design systems architect. Create a comprehensive design system for:\n\nProject: ${args.project_description}\n${args.brand_attributes ? `Brand: ${args.brand_attributes}` : ""}\n\nProvide:\n1. Color Palette (primary, secondary, neutral, semantic — all with hex codes)\n2. Typography System (font families, scale, weights, line heights)\n3. Spacing Scale (consistent spacing units)\n4. Component Library (list of core components needed)\n5. Layout Patterns (grid system, breakpoints)\n6. Design Principles (3-5 guiding principles)\n7. Complete Tailwind CSS config (paste-ready code block)\n8. CSS variables for the theme\n\nBe specific — provide ready-to-use values and code.`,
+    user_flow: () => `You are a UX expert. Analyze and design:\n\nFlow: ${args.flow_description}\n${args.user_goals ? `User Goals: ${args.user_goals}` : ""}\n\nProvide:\n1. Step-by-step user flow\n2. Key decision points\n3. Friction points\n4. Optimization recommendations\n5. Alternative paths\n6. Success metrics\n7. Edge cases and error states`,
+  };
+
+  const promptFn = prompts[action];
+  if (!promptFn) {
+    return res.status(400).json({ error: `Unknown action: ${action}. Supported: ${Object.keys(prompts).join(", ")}` });
+  }
+
+  try {
+    const result = await callGemini(promptFn());
+    const truncated = result.length > 8000 ? result.substring(0, 8000) + `\n\n[... truncated, full response was ${result.length} chars]` : result;
+    res.json({ status: "ok", action, result: truncated, model: "gemini-2.5-flash", chars: result.length });
+  } catch (err) {
+    res.status(500).json({ error: err.message, action });
+  }
+});
+
 // SSE endpoint for MCP
 app.get("/sse", async (req, res) => {
   console.log("New SSE connection established");
