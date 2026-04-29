@@ -24,7 +24,7 @@ app.use(cors());
 app.use(express.json());
 
 // Helper function to call Gemini
-async function callGemini(prompt, modelName = "gemini-2.0-flash-exp") {
+async function callGemini(prompt, modelName = "gemini-2.5-flash") {
   try {
     const model = genAI.getGenerativeModel({ model: modelName });
     const result = await model.generateContent(prompt);
